@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Overload Log</title>
+  <!-- React & ReactDOM -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <!-- Babel Compiler for JSX -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    function GymTrackerApp() {
+      const [logs, setLogs] = useState(() => {
+        const saved = localStorage.getItem('gym_logs');
+        return saved ? JSON.parse(saved) : [
+          { id: 1, date: '2026-08-01', exercise: 'Incline DB Bench Press', weight: 85, reps: 8, rir: 2, e1rm: 107.7 },
+          { id: 2, date: '2026-08-08', exercise: 'Incline DB Bench Press', weight: 90, reps: 8, rir: 1, e1rm: 114.0 }
+        ];
+      });
+
+      const [exercise, setExercise] = useState('Incline DB Bench Press');
+      const [weight, setWeight] = useState('');
+      const [reps, setReps] = useState('');
+      const [rir, setRir] = useState('2');
+      const [filter, setFilter] = useState('Incline DB Bench Press');
+
+      useEffect(() => {
+        localStorage.setItem('gym_logs', JSON.stringify(logs));
+      }, [logs]);
+
+      const calculateE1RM = (w, r) => {
+        if (!w || !r) return 0;
+        return (parseFloat(w) * (1 + parseFloat(r) / 30)).toFixed(1);
+      };
+
+      const handleAddLog = (e) => {
+        e.preventDefault();
+        if (!exercise || !weight || !reps) return;
+
+        const newLog = {
+          id: Date.now(),
+          date: new Date().toISOString().split('T')[0],
+          exercise: exercise.trim(),
+          weight: parseFloat(weight),
+          reps: parseInt(reps),
+          rir: parseInt(rir),
+          e1rm: parseFloat(calculateE1RM(weight, reps))
+        };
+
+        setLogs([newLog, ...logs]);
+        setWeight('');
+        setReps('');
+        setFilter(exercise.trim());
+      };
+
+      const handleDelete = (id) => {
+        setLogs(logs.filter(log => log.id !== id));
+      };
+
+      const uniqueExercises = Array.from(new Set(logs.map(l => l.exercise)));
+      const filteredLogs = logs.filter(l => l.exercise === filter);
+      const latestLog = filteredLogs[0];
+      const previousLog = filteredLogs[1];
+
+      let overloadStatus = null;
+      if (latestLog && previousLog) {
+        const e1rmDiff = (latestLog.e1rm - previousLog.e1rm).toFixed(1);
+        const weightDiff = latestLog.weight - previousLog.weight;
+        
+        if (e1rmDiff > 0) {
+          overloadStatus = {
+            type: 'success',
+            message: `Progressive Overload Achieved! e1RM increased by +${e1rmDiff} lbs.`
+          };
+        } else if (e1rmDiff === 0) {
+          overloadStatus = {
+            type: 'neutral',
+            message: `Maintained strength baseline. Target +1 rep or +2.5 lbs next workout.`
+          };
+        } else {
+          overloadStatus = {
+            type: 'warning',
+            message: `Performance dropped by ${e1rmDiff} lbs e1RM. Check fatigue & recovery.`
+          };
+        }
+      }
+
+      return (
+        <div className="min-h-screen bg-slate-900 text-slate-100 p-4 max-w-md mx-auto font-sans pb-12">
+          <div className="flex items-center justify-between border-b border-slate-800 pb-4 mb-6">
+            <h1 className="text-xl font-bold text-slate-100">Overload Log</h1>
+            <span className="text-xs bg-indigo-950 text-indigo-300 border border-indigo-800 px-2 py-0.5 rounded-full">
+              Mobile PWA
+            </span>
+          </div>
+
+          <form onSubmit={handleAddLog} className="bg-slate-800 border border-slate-700 rounded-xl p-4 mb-6 space-y-3">
+            <h2 className="text-sm font-semibold text-slate-200">Log Set Entry</h2>
+            
+            <div>
+              <label className="block text-xs text-slate-400 mb-1">Exercise</label>
+              <input
+                type="text"
+                value={exercise}
+                onChange={(e) => setExercise(e.target.value)}
+                className="w-full bg-slate-900 border border-slate-700 rounded p-2 text-sm text-white"
+                required
+              />
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="block text-xs text-slate-400 mb-1">Weight (lbs)</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  value={weight}
+                  onChange={(e) => setWeight(e.target.value)}
+                  className="w-full bg-slate-900 border border-slate-700 rounded p-2 text-sm text-white"
+                  required
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-slate-400 mb-1">Reps</label>
+                <input
+                  type="number"
+                  value={reps}
+                  onChange={(e) => setReps(e.target.value)}
+                  className="w-full bg-slate-900 border border-slate-700 rounded p-2 text-sm text-white"
+                  required
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-slate-400 mb-1">RIR</label>
+                <select
+                  value={rir}
+                  onChange={(e) => setRir(e.target.value)}
+                  className="w-full bg-slate-900 border border-slate-700 rounded p-2 text-sm text-white"
+                >
+                  <option value="0">0 RIR</option>
+                  <option value="1">1 RIR</option>
+                  <option value="2">2 RIR</option>
+                  <option value="3">3 RIR</option>
+                </select>
+              </div>
+            </div>
+
+            {weight && reps && (
+              <div className="text-xs text-indigo-300 bg-indigo-950/60 p-2 rounded border border-indigo-900 flex justify-between">
+                <span>Projected e1RM:</span>
+                <span className="font-bold">{calculateE1RM(weight, reps)} lbs</span>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              className="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-medium py-2 rounded text-sm transition"
+            >
+              Save Log
+            </button>
+          </form>
+
+          {uniqueExercises.length > 0 && (
+            <div className="mb-4">
+              <label className="block text-xs text-slate-400 mb-1">Compare Exercise</label>
+              <select
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+                className="w-full bg-slate-800 border border-slate-700 text-slate-200 rounded p-2 text-sm"
+              >
+                {uniqueExercises.map((ex) => (
+                  <option key={ex} value={ex}>{ex}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {overloadStatus && (
+            <div className={`p-3 rounded-lg border text-xs mb-4 ${
+              overloadStatus.type === 'success' ? 'bg-emerald-950/60 border-emerald-800 text-emerald-200' :
+              overloadStatus.type === 'warning' ? 'bg-amber-950/60 border-amber-800 text-amber-200' :
+              'bg-slate-800 border-slate-700 text-slate-300'
+            }`}>
+              {overloadStatus.message}
+            </div>
+          )}
+
+          <div className="space-y-2">
+            <h3 className="text-xs font-semibold text-slate-400">History ({filter})</h3>
+            {filteredLogs.map((log) => (
+              <div key={log.id} className="bg-slate-800 border border-slate-700 rounded p-3 flex justify-between items-center">
+                <div>
+                  <div className="text-xs text-slate-400">{log.date} • {log.rir} RIR</div>
+                  <div className="text-sm font-bold text-white">{log.weight} lbs × {log.reps} reps</div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="text-right">
+                    <div className="text-xs text-slate-400">e1RM</div>
+                    <div className="text-xs font-bold text-indigo-400 font-mono">{log.e1rm} lbs</div>
+                  </div>
+                  <button onClick={() => handleDelete(log.id)} className="text-slate-500 hover:text-red-400 text-xs">
+                    ✕
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<GymTrackerApp />);
+  </script>
+</body>
+</html>
